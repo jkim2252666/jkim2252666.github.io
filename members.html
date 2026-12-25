@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Members Network | Dr. Jaemin Kim</title>
+<style>
+body{max-width:40rem;margin:0 auto;padding:2rem 1.25rem;background:#fff;color:#000;font:1.05rem/1.6 system-ui,sans-serif}
+h1,h2{font-family:Georgia,serif}
+input,select{background:#fff;color:#000;display:block;width:100%;box-sizing:border-box;margin:.3rem 0 .9rem;padding:.6rem;border:1px solid #000;font:inherit}
+button{background:#fff;color:#000;border:1px solid #000;padding:.6rem 1.2rem;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<p><a href="index.html">Home</a></p>
+<h1>Members Network</h1>
+<p>Members receive updates on important events and analytics strategies.</p>
+<p><small>You may cancel your membership at any time upon request by emailing <a href="mailto:jkim2252666@gmail.com?subject=Cancel%20membership">jkim2252666@gmail.com</a>.</small></p>
+<p id="status" role="status">Loading…</p>
+<button id="login" hidden>Sign in with Google</button>
+<div id="app" hidden>
+  <button id="logout">Sign out</button>
+  <h2>My profile</h2>
+  <p><small>Your information is visible only to you and the site administrator.</small></p>
+  <label>Name<input id="name" maxlength="80"></label>
+  <label>Affiliation<input id="affiliation" maxlength="120"></label>
+  <label>Job / Position<input id="job" maxlength="80"></label>
+  <label>Connection with this site
+    <select id="connection">
+      <option value="">Select one</option>
+      <option>Student</option>
+      <option>Alumni</option>
+      <option>Reader of Dr. Kim’s papers or books</option>
+      <option>Research collaborator</option>
+      <option>Other</option>
+    </select>
+  </label>
+  <button id="save">Save profile</button>
+  <p id="saved" role="status" style="font-weight:600"></p>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+
+// Replace with the values from Firebase console > Project settings > Your apps
+const firebaseConfig = {
+  apiKey: "AIzaSyACLl5PH2AZGzrJlnCTCsiTDHQYDlESU1k",
+  authDomain: "adams-8d3eb.firebaseapp.com",
+  projectId: "adams-8d3eb",
+  appId: "1:868382292550:web:7752b8e7b01c4997ff2847"
+};
+
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const say = text => $("status").textContent = text;
+const fields = ["name", "affiliation", "job", "connection"];
+
+$("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => say("Sign-in failed: " + e.code));
+$("logout").onclick = () => signOut(auth);
+$("save").onclick = async () => {
+  const u = auth.currentUser, data = { email: u.email }, note = $("saved");
+  fields.forEach(f => data[f] = $(f).value.trim());
+  $("save").disabled = true;
+  note.textContent = "Saving…";
+  try {
+    await setDoc(doc(db, "members", u.uid), data);
+    note.textContent = "Save completed.";
+    await load(u);
+  } catch (e) {
+    if (note.textContent === "Saving…") note.textContent = "Could not save: " + e.code;
+  }
+  $("save").disabled = false;
+};
+
+async function load(u) {
+  const mine = await getDoc(doc(db, "members", u.uid));
+  fields.forEach(f => $(f).value = mine.data()?.[f] ?? (f === "name" ? u.displayName ?? "" : ""));
+  say("Signed in as " + u.email);
+}
+
+onAuthStateChanged(auth, async u => {
+  $("login").hidden = !!u;
+  $("app").hidden = !u;
+  $("saved").textContent = "";
+  if (!u) { fields.forEach(f => $(f).value = ""); say("Please sign in."); return; }
+  try { await load(u); } catch (e) { say("Could not load: " + e.code); }
+});
+</script>
+</body>
+</html>
