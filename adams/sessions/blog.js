@@ -161,6 +161,7 @@ function pickVideo() {
 }
 
 async function openEditor(target) {
+  if (!isAuthor()) return;
   await ready;
   if (!editor) {
     const title = add("input", { placeholder: "Title", maxLength: 150, className: "title" });
@@ -201,6 +202,7 @@ writeBtn.onclick = () => openEditor(null);
 
 let jumped = false;
 onAuthStateChanged(auth, () => {
+  if (!isAuthor()) panel.hidden = true;
   writeBtn.hidden = !isAuthor() || !panel.hidden;
   render().then(() => {
     if (!jumped && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -225,3 +227,6 @@ input.title{width:100%;font:1.4rem Georgia,serif;padding:.6rem;margin-bottom:.6r
 .comments li{border-bottom:1px solid var(--line);padding:.8rem 0;white-space:pre-wrap}
 .comments strong{display:block}
 ` }));
+
+// Keep hidden elements hidden even when a style sets their display
+document.head.append(add("style", { textContent: "[hidden]{display:none!important}" }));
